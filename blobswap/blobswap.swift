@@ -47,6 +47,12 @@ struct blobswap: App {
                     let version = ProcessInfo.processInfo.operatingSystemVersion
 
                     print("(bs) \(model) (\(version.majorVersion).\(version.minorVersion).\(version.patchVersion))")
+                    
+                    if get_entitlement_val("com.apple.developer.siri") {
+                        print("(bs) app has siri entitlement")
+                    } else {
+                        print("(bs) siri entitlement missing")
+                    }
 
                     if state.valid {
                         print("(bs) using saved valid token!")
