@@ -38,7 +38,8 @@ jobs:
           mkdir -p "$package_dir"
           cp -R "$app_path" "$package_dir/"
           cd "$RUNNER_TEMP/ipa"
-          ditto -c -k --norsrc Payload "$ipa_path"
+          zip -qry "$ipa_path" Payload
+          unzip -l "$ipa_path" | grep -q "Payload/blobswap.app/"
 
           echo "IPA_PATH=$ipa_path" >> "$GITHUB_ENV"
 
