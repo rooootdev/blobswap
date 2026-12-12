@@ -28,7 +28,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             build
 
-      - name: package IPA
+      - name: package
         run: |
           app_path="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/blobswap.app"
           package_dir="$RUNNER_TEMP/ipa/Payload"
@@ -37,7 +37,8 @@ jobs:
           test -d "$app_path"
           mkdir -p "$package_dir"
           cp -R "$app_path" "$package_dir/"
-          ditto -c -k --norsrc "$RUNNER_TEMP/ipa/Payload" "$ipa_path"
+          cd "$RUNNER_TEMP/ipa"
+          ditto -c -k --norsrc Payload "$ipa_path"
 
           echo "IPA_PATH=$ipa_path" >> "$GITHUB_ENV"
 
