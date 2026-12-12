@@ -32,7 +32,7 @@ jobs:
         run: |
           app_path="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/blobswap.app"
           package_dir="$RUNNER_TEMP/ipa/Payload"
-          ipa_path="$RUNNER_TEMP/blobswap-${GITHUB_SHA}.ipa"
+          ipa_path="$RUNNER_TEMP/blobswap.ipa"
 
           test -d "$app_path"
           mkdir -p "$package_dir"
