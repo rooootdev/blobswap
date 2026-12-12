@@ -16,7 +16,7 @@ public struct TerminalPlatter: ViewModifier {
     
     public func body(content: Content) -> some View {
         content
-            .frame(height: 200)
+            .frame(height: 300)
             .padding(.horizontal)
             .background(Color(.quaternarySystemFill), in: .rect(cornerRadius: terminalRad))
     }

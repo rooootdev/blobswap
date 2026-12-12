@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		CC553FCD30CD7DD600374EF4 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = CC553FCC30CD7DD600374EF4 /* ZIPFoundation */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		CC553F1030CCD3AC00374EF4 /* blobswap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = blobswap.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CC553FCD30CD7DD600374EF4 /* ZIPFoundation in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +70,7 @@
 			);
 			name = blobswap;
 			packageProductDependencies = (
+				CC553FCC30CD7DD600374EF4 /* ZIPFoundation */,
 			);
 			productName = blobswap;
 			productReference = CC553F1030CCD3AC00374EF4 /* blobswap.app */;
@@ -95,6 +101,9 @@
 			);
 			mainGroup = CC553F0730CCD3AC00374EF4;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				CC553FCB30CD7DD600374EF4 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = CC553F1130CCD3AC00374EF4 /* Products */;
 			projectDirPath = "";
@@ -250,7 +259,7 @@
 		CC553F1C30CCD3AD00374EF4 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = blobswap;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
@@ -286,7 +295,7 @@
 		CC553F1D30CCD3AD00374EF4 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = blobswap;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
@@ -340,6 +349,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		CC553FCB30CD7DD600374EF4 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.9.21;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		CC553FCC30CD7DD600374EF4 /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CC553FCB30CD7DD600374EF4 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = CC553F0830CCD3AC00374EF4 /* Project object */;
 }
