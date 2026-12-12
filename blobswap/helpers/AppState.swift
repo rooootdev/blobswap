@@ -51,6 +51,9 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(auto_token, forKey: "auto_token") }
     }
 
+    @Published var carrier_path: String?
+    @Published var request_carrier_setup = false
+
     @Published var show_respring = false
     @Published var poster_files: [URL] = []
 
@@ -62,9 +65,55 @@ final class AppState: ObservableObject {
         token = UserDefaults.standard.string(forKey: "token") ?? ""
         hide_token = UserDefaults.standard.bool(forKey: "hide_token")
         auto_token = UserDefaults.standard.object(forKey: "auto_token") as? Bool ?? true
+
+        carrier_path = nil
+        if let encoded = UserDefaults.standard.data(forKey: "carrier_bm") {
+            var stale = false
+            if let url = try? URL(
+                resolvingBookmarkData: encoded,
+                options: [],
+                relativeTo: nil,
+                bookmarkDataIsStale: &stale
+            ), !stale {
+                _ = url.startAccessingSecurityScopedResource()
+                carrier_path = url.path
+                bs_set_carrier(encoded)
+            }
+        }
+    }
+
+    func set_carrier(url: URL) {
+        guard url.startAccessingSecurityScopedResource() else { return }
+        do {
+            let bookmark = try url.bookmarkData(
+                options: [],
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil
+            )
+            UserDefaults.standard.set(bookmark, forKey: "carrier_bm")
+            carrier_path = url.path
+            bs_set_carrier(bookmark)
+            request_carrier_setup = false
+        } catch {
+            url.stopAccessingSecurityScopedResource()
+            print("(bs) failed to save local carrier: \(error.localizedDescription)")
+        }
+    }
+
+    func clear_carrier() {
+        UserDefaults.standard.removeObject(forKey: "carrier_bm")
+        carrier_path = nil
+        bs_set_carrier(nil)
     }
 
     func issue_token() {
+        if carrier_path == nil {
+            token = "Failed to get token."
+            request_carrier_setup = true
+            print("(bs) requesting local carrier setup...")
+            return
+        }
+
         path.withCString { bs_grant($0) }
 
         print("(bs) issuing token for: \(path)")

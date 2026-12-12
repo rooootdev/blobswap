@@ -6,12 +6,14 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject var state: AppState
     
     @State private var show_confirm = false
     @State private var show_settings = false
+    @State private var show_carrier_picker = false
     
     var body: some View {
         NavigationStack {
@@ -60,6 +62,22 @@ struct ContentView: View {
             }
             .sheet(isPresented: $show_settings) {
                 SettingsView()
+            }
+            .alert("Carrier Required", isPresented: $state.request_carrier_setup) {
+                Button {
+                    show_carrier_picker = true
+                } label: {
+                    Text("Choose Folder")
+                }
+                
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Select any folder under On My iPhone so blobswap can create a carrier bookmark. The folder contents will not be read.")
+            }
+            .fileImporter(isPresented: $show_carrier_picker, allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
+                guard case .success(let urls) = result, let url = urls.first else { return }
+                state.set_carrier(url: url)
+                state.issue_token()
             }
         }
     }

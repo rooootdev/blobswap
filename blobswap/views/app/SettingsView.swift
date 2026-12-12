@@ -128,22 +128,33 @@ struct SettingsView: View {
                     }
                 }
                 
-                Section {
-                    PlainToggle(text: "Auto-generate sandbox token", infoType: .info, infoMessage: "When enabled, a new sandbox token is generated on launch if the saved token is missing or invalid.", isOn: $state.auto_token)
-                    
-                    PlainToggle(text: "Keep Alive", infoType: .info, infoMessage: "Keeps the app running in the background after you close it, allowing it to remain active.", isOn: $ka_on)
-                        .onChange(of: ka_on) { _, enabled in
-                            if enabled {
-                                live()
-                            } else {
-                                let_die()
+                Group {
+                    Section {
+                        if state.carrier_path != nil {
+                            Button("Clear Local Carrier", role: .destructive) {
+                                state.clear_carrier()
                             }
                         }
+                    } header: {
+                        Label("Settings", systemImage: "gear")
+                    }
                     
-                    PlainToggle(text: "Dismiss after importing", infoType: .info, infoMessage: "When enabled, the Tendies explorer will close automatically after importing a .tendies file into PosterBoard.", isOn: $dismiss_after_import)
-                } header: {
-                    Label("Settings", systemImage: "gear")
+                    Section {
+                        PlainToggle(text: "Auto-generate sandbox token", infoType: .info, infoMessage: "When enabled, a new sandbox token is generated on launch if the saved token is missing or invalid.", isOn: $state.auto_token)
+                        
+                        PlainToggle(text: "Keep Alive", infoType: .info, infoMessage: "Keeps the app running in the background after you close it, allowing it to remain active.", isOn: $ka_on)
+                            .onChange(of: ka_on) { _, enabled in
+                                if enabled {
+                                    live()
+                                } else {
+                                    let_die()
+                                }
+                            }
+                        
+                        PlainToggle(text: "Dismiss after importing", infoType: .info, infoMessage: "When enabled, the Tendies explorer will close automatically after importing a .tendies file into PosterBoard.", isOn: $dismiss_after_import)
+                    }
                 }
+                .listSectionSpacing(10)
                 
                 Section {
                     Button {

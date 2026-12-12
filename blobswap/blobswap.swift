@@ -84,6 +84,7 @@ struct blobswap: App {
 
 extension UIDocumentPickerViewController {
     @objc func fix_init(forOpeningContentTypes contentTypes: [UTType], asCopy: Bool) -> UIDocumentPickerViewController {
-        return fix_init(forOpeningContentTypes: contentTypes, asCopy: true)
+        let should_copy = contentTypes.contains(.folder) ? false : true
+        return fix_init(forOpeningContentTypes: contentTypes, asCopy: should_copy)
     }
 }
