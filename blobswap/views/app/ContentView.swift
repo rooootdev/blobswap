@@ -15,6 +15,8 @@ struct ContentView: View {
     @State private var show_confirm = false
     @State private var show_settings = false
     @State private var show_carrier_picker = false
+    @State private var show_file_browser = false
+    @State private var selected_path = "/private/var/mobile/Containers/"
     
     var body: some View {
         NavigationStack {
@@ -39,15 +41,30 @@ struct ContentView: View {
                         Text("HouseArrest")
                     }
                     
-                    NavigationLink {
-                        SantanderView("/private/var/mobile/Containers/")
+                    Button {
+                        show_file_browser = true
                     } label: {
-                        Text("File Browser")
+                        HStack {
+                            Picker("File Browser", selection: $selected_path) {
+                                Text("Containers").tag("/private/var/mobile/Containers/")
+                                Text("Library").tag("/private/var/mobile/Library/")
+                            }
+
+                            Spacer()
+
+                            Image(systemName: "chevron.right")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(.tertiary)
+                                .imageScale(.small)
+                                .padding(.trailing, 4)
+                        }
                     }
+                    .buttonStyle(.plain)
+
                 } header: {
                     Label("Tweaks", systemImage: "paintbrush")
                 }
-                .disabled(state.path != "/private/var/mobile/Containers/" || !state.valid)
+                .disabled(!state.valid)
             }
             .navigationTitle("blob_swap")
             .toolbar {
@@ -80,6 +97,9 @@ struct ContentView: View {
                     state.set_carrier(url: url)
                     state.issue_token()
                 }
+            }
+            .navigationDestination(isPresented: $show_file_browser) {
+                SantanderView(selected_path)
             }
         }
     }

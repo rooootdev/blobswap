@@ -38,18 +38,29 @@ final class AppState: ObservableObject {
     static let shared = AppState()
 
     @Published var token: String {
-        didSet { UserDefaults.standard.set(token, forKey: "token") }
+        didSet {
+            token_handle = -1
+            if token.isEmpty || token == "Failed to get token." {
+                hotd0g_grant_active = false
+            }
+            UserDefaults.standard.set(token, forKey: "token")
+        }
     }
 
-    @Published var path = "/private/var/mobile/Containers/"
-
-    @Published var hide_token: Bool {
-        didSet { UserDefaults.standard.set(hide_token, forKey: "hide_token") }
+    @Published var library_token: String {
+        didSet {
+            library_token_handle = -1
+            if library_token.isEmpty || library_token == "Failed to get token." {
+                library_grant_active = false
+            }
+            UserDefaults.standard.set(library_token, forKey: "library_token")
+        }
     }
 
-    @Published var auto_token: Bool {
-        didSet { UserDefaults.standard.set(auto_token, forKey: "auto_token") }
-    }
+    private var token_handle: Int64 = -1
+    private var library_token_handle: Int64 = -1
+    private var hotd0g_grant_active = false
+    private var library_grant_active = false
 
     @Published var carrier_path: String?
     @Published var request_carrier_setup = false
@@ -58,14 +69,24 @@ final class AppState: ObservableObject {
     @Published var poster_files: [URL] = []
 
     var valid: Bool {
-        (sandbox_extension_consume(token) ?? -1) >= 0
+        if hotd0g_grant_active { return true }
+        if token_handle >= 0 { return true }
+        if token.isEmpty || token == "Failed to get token." || token == "Granted via hotd0g" { return false }
+        token_handle = sandbox_extension_consume(token)
+        return token_handle >= 0
+    }
+
+    var library_valid: Bool {
+        if library_grant_active { return true }
+        if library_token_handle >= 0 { return true }
+        if library_token.isEmpty || library_token == "Failed to get token." || library_token == "Granted via hotd0g" { return false }
+        library_token_handle = sandbox_extension_consume(library_token)
+        return library_token_handle >= 0
     }
 
     private init() {
         token = UserDefaults.standard.string(forKey: "token") ?? ""
-        hide_token = UserDefaults.standard.bool(forKey: "hide_token")
-        auto_token = UserDefaults.standard.object(forKey: "auto_token") as? Bool ?? true
-
+        library_token = UserDefaults.standard.string(forKey: "library_token") ?? ""
         carrier_path = nil
         if let encoded = UserDefaults.standard.data(forKey: "carrier_bm") {
             var stale = false
@@ -114,6 +135,11 @@ final class AppState: ObservableObject {
     }
 
     func issue_token() {
+        if valid && library_valid {
+            print("(bs) using saved valid Containers and Library tokens")
+            return
+        }
+
         if carrier_path == nil {
             token = "Failed to get token."
             request_carrier_setup = true
@@ -121,20 +147,55 @@ final class AppState: ObservableObject {
             return
         }
 
-        path.withCString { bs_grant($0) }
+        let container_root = "/private/var/mobile/Containers"
+        let library_root = "/private/var/mobile/Library"
+        let needs_containers = !valid
+        let needs_library = !library_valid
 
-        print("(bs) issuing token for: \(path)")
-        guard let result = "com.apple.app-sandbox.read-write".withCString({
-            sandbox_extension_issue_file($0, path, 0)
-        }) else {
-            print("(bs) failed to issue token")
-            token = "Failed to get token."
-            return
+        let roots = [
+            "/private/var/mobile/Containers",
+            "/private/var/mobile/Library"
+        ]
+
+        for root in roots where (root == container_root && needs_containers) || (root == library_root && needs_library) {
+            let granted = root.withCString { bs_grant($0) }
+            guard granted else {
+                print("(bs) failed to grant root: \(root)")
+                token = "Failed to get token."
+                return
+            }
         }
 
-        defer { free(result) }
-        token = String(cString: result)
-        print("(bs) token issued successfully")
+        if needs_containers { hotd0g_grant_active = true }
+        if needs_library { library_grant_active = true }
+
+        if needs_containers {
+            print("(bs) issuing token for: \(container_root)")
+            if let result = "com.apple.app-sandbox.read-write".withCString({
+                sandbox_extension_issue_file($0, container_root, 0)
+            }) {
+                defer { free(result) }
+                token = String(cString: result)
+                print("(bs) Containers token issued successfully")
+            } else {
+                print("(bs) direct Containers token unavailable; retaining hotd0g grant")
+                token = "Granted via hotd0g"
+            }
+        }
+
+        if needs_library {
+            print("(bs) issuing token for: \(library_root)")
+            if let result = "com.apple.app-sandbox.read-write".withCString({
+                sandbox_extension_issue_file($0, library_root, 0)
+            }) {
+                defer { free(result) }
+                library_token = String(cString: result)
+                print("(bs) Library token issued successfully")
+            } else {
+                print("(bs) direct Library token unavailable; retaining hotd0g grant")
+                library_token = "Granted via hotd0g"
+            }
+        }
     }
 
     func respring() {

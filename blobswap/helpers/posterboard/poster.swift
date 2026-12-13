@@ -11,6 +11,7 @@ import ZIPFoundation
 enum pb_error: LocalizedError {
     case container_404
     case not_zip(URL)
+    case invalid_archive(URL, String)
     case no_descriptors(URL)
     case access_denied(String)
 
@@ -20,6 +21,8 @@ enum pb_error: LocalizedError {
             return "could not find the pb container."
         case .not_zip(let url):
             return "\(url.lastPathComponent) is not a valid tendies/zip archive."
+        case .invalid_archive(let url, let reason):
+            return "\(url.lastPathComponent) is an invalid tendies/zip archive: \(reason)"
         case .no_descriptors(let url):
             return "no descriptors found in \(url.lastPathComponent)."
         case .access_denied(let path):
@@ -124,6 +127,14 @@ enum pb {
     private static func unzip(_ url: URL) throws -> URL {
         guard let data = try? Data(contentsOf: url), data.count >= 4, data[0] == 0x50, data[1] == 0x4B else {
             throw pb_error.not_zip(url)
+        }
+
+        print("(pb) validating archive: \(url.lastPathComponent) (\(data.count) bytes)")
+        do {
+            _ = try Archive(url: url, accessMode: .read)
+        } catch {
+            print("(pb) archive validation failed: \(url.lastPathComponent): \(error)")
+            throw pb_error.invalid_archive(url, String(describing: error))
         }
         
         let dest = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)

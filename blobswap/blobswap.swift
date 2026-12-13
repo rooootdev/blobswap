@@ -54,11 +54,7 @@ struct blobswap: App {
                         print("(bs) siri entitlement missing")
                     }
 
-                    if state.valid {
-                        print("(bs) using saved valid token!")
-                    } else if state.auto_token {
-                        state.issue_token()
-                    }
+                    state.issue_token()
                 }
                 .onOpenURL { url in
                     guard is_pb_archive(url) else {

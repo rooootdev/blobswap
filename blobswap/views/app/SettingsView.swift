@@ -64,30 +64,14 @@ struct SettingsView: View {
                 }
                 
                 Section {
-                    TextField("path", text: $state.path)
-                        .textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
-                } header: {
-                    Label("Target", systemImage: "mappin.and.ellipse")
-                } footer: {
-                    Text("Changing this may cause the Tweaks to stop working.")
-                }
-                
-                Section {
                     HStack {
-                        if state.hide_token {
-                            if state.token != "Failed to get token." {
-                                SecureField("Token", text: .constant(state.token))
-                                    .disabled(true)
-                            } else {
-                                Text(state.token)
-                            }
-                        } else {
-                            Text(state.token.isEmpty ? "No token set." : state.token)
-                        }
-                        
+                        Image(systemName: "shippingbox")
+                            .accessibilityLabel("Containers")
+                            .foregroundStyle(.secondary)
                         Spacer()
-                        
+                        Text(state.token.isEmpty ? "No token set." : state.token)
+                            .lineLimit(1)
+
                         Button {
                             UIPasteboard.general.string = state.token
                         } label: {
@@ -104,27 +88,51 @@ struct SettingsView: View {
                             Label("Copy token", systemImage: "doc.on.doc")
                         }
                     }
-                    .lineLimit(1)
+
+                    HStack {
+                        Image(systemName: "books.vertical")
+                            .accessibilityLabel("Library")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(state.library_token.isEmpty ? "No token set." : state.library_token)
+                            .lineLimit(1)
+                        Button {
+                            UIPasteboard.general.string = state.library_token
+                        } label: {
+                            Image(systemName: "document.on.document")
+                        }
+                    }
+                    .contextMenu {
+                        Text("Class: \(state.token.split(separator: ";").first { $0.contains("com.apple") }.map(String.init) ?? "N/A")")
+                        Text("Path: \(state.token.split(separator: ";").last.map(String.init) ?? "N/A")")
+                        
+                        Button {
+                            UIPasteboard.general.string = state.token
+                        } label: {
+                            Label("Copy token", systemImage: "doc.on.doc")
+                        }
+                    }
                     
-                    if !state.valid {
+                    if !state.valid || !state.library_valid {
                         Button {
                             state.issue_token()
                         } label: {
-                            Text(state.token.isEmpty ? "Get token" : state.token == "Failed to get token." ? "Retry" : "Get new token")
+                            Text(state.token.isEmpty || state.library_token.isEmpty ? "Get tokens" : "Retry")
                         }
                     } else {
                         Button {
                             show_confirm_1 = true
                         } label: {
-                            Text("Clear token")
+                            Text("Clear tokens")
                         }
                         .foregroundColor(.red)
                     }
                 } header: {
                     Label("Token", systemImage: "lock.shield")
                 } footer: {
-                    if !state.valid && !state.token.isEmpty && state.token != "Failed to get token." {
-                        Text("Your sandbox token is invalid.")
+                    if (!state.valid || !state.library_valid) &&
+                       (!state.token.isEmpty || !state.library_token.isEmpty) {
+                        Text("A sandbox token is invalid or missing.")
                     }
                 }
                 
@@ -140,8 +148,6 @@ struct SettingsView: View {
                     }
                     
                     Section {
-                        PlainToggle(text: "Auto-generate sandbox token", infoType: .info, infoMessage: "When enabled, a new sandbox token is generated on launch if the saved token is missing or invalid.", isOn: $state.auto_token)
-                        
                         PlainToggle(text: "Keep Alive", infoType: .info, infoMessage: "Keeps the app running in the background after you close it, allowing it to remain active.", isOn: $ka_on)
                             .onChange(of: ka_on) { _, enabled in
                                 if enabled {
@@ -192,9 +198,10 @@ struct SettingsView: View {
             .alert("Are you sure?", isPresented: $show_confirm_1) {
                 Button("Confirm", role: .destructive) {
                     state.token = ""
+                    state.library_token = ""
                 }
             } message: {
-                Text("Confirm that you want to clear your sandbox token")
+                Text("Confirm that you want to clear your sandbox tokens")
             }
             .alert("Are you sure?", isPresented: $show_confirm_2) {
                 Button("Cancel") {
