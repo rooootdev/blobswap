@@ -34,6 +34,7 @@ enum pb_error: LocalizedError {
 enum pb {
     static let collections_ext = "com.apple.WallpaperKit.CollectionsPoster"
     static let photos_ext = "com.apple.PhotosUIPrivate.PhotosPosterProvider"
+    static let mercury_ext = "com.apple.MercuryPoster"
     static let ext_version = "61"
     static let container_roots = [
         "/private/var/mobile/Containers/Data/Application",
@@ -97,8 +98,15 @@ enum pb {
 
             for (ext, folders) in descriptors {
                 for folder in folders {
-                    guard folder.lastPathComponent != "__MACOSX" else { continue }
-                    randomize_id(in: folder)
+                    guard folder.lastPathComponent != "__MACOSX" else {
+                        continue
+                    }
+                    
+                    // i didnt know this was a thing lol
+                    if ext != mercury_ext {
+                        randomize_id(in: folder)
+                    }
+                    
                     try write_descriptor(at: folder, container: container, ext: ext)
                     written += 1
                 }
@@ -168,6 +176,8 @@ enum pb {
             switch dir.lastPathComponent.lowercased() {
                 case "video-descriptor", "video-descriptors":
                     result[photos_ext, default: []].append(contentsOf: descriptor_folders(in: dir))
+                case "mercury", "mercury-descriptor", "mercury-descriptors":
+                    result[mercury_ext, default: []].append(contentsOf: descriptor_folders(in: dir))
                 case "descriptor", "descriptors", "ordered-descriptor", "ordered-descriptors":
                     result[collections_ext, default: []].append(contentsOf: descriptor_folders(in: dir))
                 default:
@@ -185,10 +195,11 @@ enum pb {
                       (try? dir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
 
                 if is_descriptor_container(dir) {
-                    let ext = dir.lastPathComponent.lowercased().hasPrefix("video") ? photos_ext : collections_ext
+                    let ext = poster_extension(for: dir)
                     result[ext, default: []].append(contentsOf: descriptor_folders(in: dir))
+                    enumerator.skipDescendants()
                 } else if is_descriptor(dir) {
-                    let ext = dir.lastPathComponent.lowercased().hasPrefix("video") ? photos_ext : collections_ext
+                    let ext = poster_extension(for: dir)
                     result[ext, default: []].append(dir)
                 }
             }
@@ -208,7 +219,8 @@ enum pb {
     private static func is_descriptor_container(_ dir: URL) -> Bool {
         switch dir.lastPathComponent.lowercased() {
             case "descriptor", "descriptors", "ordered-descriptor", "ordered-descriptors",
-                 "video-descriptor", "video-descriptors":
+                 "video-descriptor", "video-descriptors",
+                 "mercury", "mercury-descriptor", "mercury-descriptors":
                 return true
             default:
                 return false
@@ -225,11 +237,25 @@ enum pb {
         }
     }
 
+    private static func poster_extension(for dir: URL) -> String {
+        let name = dir.lastPathComponent.lowercased()
+        if name.hasPrefix("video") {
+            return photos_ext
+        }
+        
+        if name.hasPrefix("mercury") {
+            return mercury_ext
+        }
+        
+        return collections_ext
+    }
+
     private static func write_descriptor(at src: URL, container: URL, ext: String) throws {
         let dest_dir = descriptors_url(container: container, ext: ext)
         try ensure_directory(at: dest_dir.path)
 
-        let dest_url = dest_dir.appendingPathComponent(UUID().uuidString)
+        let name = ext == mercury_ext ? src.lastPathComponent : UUID().uuidString
+        let dest_url = dest_dir.appendingPathComponent(name)
         if fm.fileExists(atPath: dest_url.path) {
             try? fm.removeItem(at: dest_url)
         }
