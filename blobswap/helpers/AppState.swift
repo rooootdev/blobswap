@@ -83,6 +83,13 @@ final class AppState: ObservableObject {
     }
 
     func set_carrier(url: URL) {
+        var is_directory = ObjCBool(false)
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &is_directory),
+              is_directory.boolValue else {
+            print("(bs) selected carrier is not a directory: \(url.path)")
+            return
+        }
+
         guard url.startAccessingSecurityScopedResource() else { return }
         do {
             let bookmark = try url.bookmarkData(

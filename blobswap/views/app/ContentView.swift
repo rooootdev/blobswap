@@ -7,6 +7,7 @@
 
 import SwiftUI
 import UniformTypeIdentifiers
+import UIKit
 
 struct ContentView: View {
     @EnvironmentObject var state: AppState
@@ -74,11 +75,51 @@ struct ContentView: View {
             } message: {
                 Text("Select any folder under On My iPhone so blobswap can create a carrier bookmark. The folder contents will not be read.")
             }
-            .fileImporter(isPresented: $show_carrier_picker, allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
-                guard case .success(let urls) = result, let url = urls.first else { return }
-                state.set_carrier(url: url)
-                state.issue_token()
+            .sheet(isPresented: $show_carrier_picker) {
+                CarrierFolderPicker { url in
+                    state.set_carrier(url: url)
+                    state.issue_token()
+                }
             }
+        }
+    }
+}
+
+private struct CarrierFolderPicker: UIViewControllerRepresentable {
+    let onPick: (URL) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: [.folder],
+            asCopy: false
+        )
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = false
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let parent: CarrierFolderPicker
+
+        init(_ parent: CarrierFolderPicker) {
+            self.parent = parent
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first else { return }
+            parent.onPick(url)
+            parent.dismiss()
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            parent.dismiss()
         }
     }
 }

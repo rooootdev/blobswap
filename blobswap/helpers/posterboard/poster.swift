@@ -29,7 +29,6 @@ enum pb_error: LocalizedError {
 }
 
 enum pb {
-    static let pb_bid = "com.apple.PosterBoard"
     static let collections_ext = "com.apple.WallpaperKit.CollectionsPoster"
     static let photos_ext = "com.apple.PhotosUIPrivate.PhotosPosterProvider"
     static let ext_version = "61"
@@ -40,12 +39,14 @@ enum pb {
     ]
 
     static func find_pb_container() throws -> URL {
+        print("(pb) starting container lookup")
+
         for root in container_roots {
             let root_url = URL(fileURLWithPath: root, isDirectory: true)
             guard let children = try? fm.contentsOfDirectory(
                 at: root_url,
                 includingPropertiesForKeys: [.isDirectoryKey],
-                options: .skipsHiddenFiles
+                options: []
             ) else { continue }
 
             for child_url in children {
@@ -53,13 +54,18 @@ enum pb {
                     continue
                 }
 
-                let hidden = child_url.appendingPathComponent(".com.apple.mobile_container_manager.metadata.plist")
-                if let id = read_meta_key(at: hidden, key: "MCMMetadataIdentifier"), id == pb_bid {
-                    return child_url
-                }
+                let extensions = child_url
+                    .appendingPathComponent("Library")
+                    .appendingPathComponent("Application Support")
+                    .appendingPathComponent("PRBPosterExtensionDataStore")
+                    .appendingPathComponent(ext_version)
+                    .appendingPathComponent("Extensions")
 
-                let plain = child_url.appendingPathComponent("com.apple.mobile_container_manager.metadata.plist")
-                if let id = read_meta_key(at: plain, key: "MCMMetadataIdentifier"), id == pb_bid {
+                var is_directory = ObjCBool(false)
+                if fm.fileExists(atPath: extensions.path, isDirectory: &is_directory),
+                   is_directory.boolValue {
+                    print("(pb) found pb container: \(child_url.lastPathComponent)")
+                    
                     return child_url
                 }
             }
@@ -68,15 +74,6 @@ enum pb {
         throw pb_error.container_404
     }
 
-    static func read_meta_key(at url: URL, key: String) -> String? {
-        guard let data = try? Data(contentsOf: url),
-              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
-            return nil
-        }
-
-        return plist[key] as? String
-    }
-    
     static func poster_extensions_root(container: URL) -> URL {
         container
             .appendingPathComponent("Library")
@@ -147,13 +144,13 @@ enum pb {
     private static func find_descriptors(in root: URL) throws -> [String: [URL]] {
         var result: [String: [URL]] = [:]
 
-        let top = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)
+        let top = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [])
 
         if let container = top.first(where: { $0.lastPathComponent.lowercased() == "container" }) {
             let ext_dir = poster_extensions_root(container: container)
 
             if fm.fileExists(atPath: ext_dir.path) {
-                for ext in try fm.contentsOfDirectory(at: ext_dir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) {
+                for ext in try fm.contentsOfDirectory(at: ext_dir, includingPropertiesForKeys: nil, options: []) {
                     let d = ext.appendingPathComponent("descriptors")
                     if fm.fileExists(atPath: d.path) {
                         result[ext.lastPathComponent, default: []].append(contentsOf: descriptor_folders(in: d))
@@ -198,7 +195,7 @@ enum pb {
     }
 
     private static func descriptor_folders(in dir: URL) -> [URL] {
-        guard let children = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) else {
+        guard let children = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: []) else {
             return []
         }
 
@@ -216,11 +213,13 @@ enum pb {
     }
 
     private static func is_descriptor(_ dir: URL) -> Bool {
-        guard let children = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) else {
+        guard let children = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: []) else {
             return false
         }
 
-        return children.contains { $0.lastPathComponent == "com.apple.posterkit.provider.descriptor.identifier" }
+        return children.contains {
+            $0.lastPathComponent == "com.apple.posterkit.provider.descriptor.identifier"
+        }
     }
 
     private static func write_descriptor(at src: URL, container: URL, ext: String) throws {
@@ -228,12 +227,17 @@ enum pb {
         try ensure_directory(at: dest_dir.path)
 
         let dest_url = dest_dir.appendingPathComponent(UUID().uuidString)
-        if fm.fileExists(atPath: dest_url.path) { try? fm.removeItem(at: dest_url) }
+        if fm.fileExists(atPath: dest_url.path) {
+            try? fm.removeItem(at: dest_url)
+        }
+        
         try fm.copyItem(at: src, to: dest_url)
     }
 
     static func ensure_directory(at path: String) throws {
-        if fm.fileExists(atPath: path) { return }
+        if fm.fileExists(atPath: path) {
+            return
+        }
 
         do {
             try fm.createDirectory(atPath: path, withIntermediateDirectories: true)
@@ -244,7 +248,9 @@ enum pb {
 
     private static func randomize_id(in url: URL) {
         let id = Int.random(in: 9999...99999)
-        guard let enumerator = fm.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return }
+        guard let enumerator = fm.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else {
+            return
+        }
         
         for case let file as URL in enumerator {
             switch file.lastPathComponent {
@@ -261,9 +267,16 @@ enum pb {
     }
 
     private static func set_plist_val(key: String, value: Any, at file: URL) {
-        guard let data = fm.contents(atPath: file.path), var plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else { return }
+        guard let data = fm.contents(atPath: file.path), var plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
+            return
+        }
+        
         plist[key] = value
-        guard let updated = try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0) else { return }
+        
+        guard let updated = try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0) else {
+            return
+        }
+        
         try? updated.write(to: file)
     }
 }
