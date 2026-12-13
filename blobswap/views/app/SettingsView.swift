@@ -68,9 +68,9 @@ struct SettingsView: View {
                         Image(systemName: "shippingbox")
                             .accessibilityLabel("Containers")
                             .foregroundStyle(.secondary)
-                        Spacer()
                         Text(state.token.isEmpty ? "No token set." : state.token)
                             .lineLimit(1)
+                        Spacer()
 
                         Button {
                             UIPasteboard.general.string = state.token
@@ -93,9 +93,16 @@ struct SettingsView: View {
                         Image(systemName: "books.vertical")
                             .accessibilityLabel("Library")
                             .foregroundStyle(.secondary)
+                        if state.library_tweaks_supported {
+                            Text(state.library_token.isEmpty ? "No token set." : state.library_token)
+                                .lineLimit(1)
+                        } else {
+                            Text("Unavailable on iOS 16–18")
+                                .lineLimit(1)
+                        }
+                        
                         Spacer()
-                        Text(state.library_token.isEmpty ? "No token set." : state.library_token)
-                            .lineLimit(1)
+                        
                         Button {
                             UIPasteboard.general.string = state.library_token
                         } label: {
@@ -103,21 +110,23 @@ struct SettingsView: View {
                         }
                     }
                     .contextMenu {
-                        Text("Class: \(state.token.split(separator: ";").first { $0.contains("com.apple") }.map(String.init) ?? "N/A")")
-                        Text("Path: \(state.token.split(separator: ";").last.map(String.init) ?? "N/A")")
+                        Text("Class: \(state.library_token.split(separator: ";").first { $0.contains("com.apple") }.map(String.init) ?? "N/A")")
+                        Text("Path: \(state.library_token.split(separator: ";").last.map(String.init) ?? "N/A")")
                         
                         Button {
-                            UIPasteboard.general.string = state.token
+                            UIPasteboard.general.string = state.library_token
                         } label: {
                             Label("Copy token", systemImage: "doc.on.doc")
                         }
                     }
                     
-                    if !state.valid || !state.library_valid {
+                    if !state.token_access_valid {
                         Button {
                             state.issue_token()
                         } label: {
-                            Text(state.token.isEmpty || state.library_token.isEmpty ? "Get tokens" : "Retry")
+                            Text(state.token.isEmpty ||
+                                 (state.library_tweaks_supported && state.library_token.isEmpty)
+                                 ? "Get tokens" : "Retry")
                         }
                     } else {
                         Button {
@@ -130,7 +139,7 @@ struct SettingsView: View {
                 } header: {
                     Label("Token", systemImage: "lock.shield")
                 } footer: {
-                    if (!state.valid || !state.library_valid) &&
+                    if !state.token_access_valid &&
                        (!state.token.isEmpty || !state.library_token.isEmpty) {
                         Text("A sandbox token is invalid or missing.")
                     }

@@ -41,7 +41,7 @@ final class AppState: ObservableObject {
         didSet {
             token_handle = -1
             if token.isEmpty || token == "Failed to get token." {
-                hotd0g_grant_active = false
+                bs_grant_on = false
             }
             UserDefaults.standard.set(token, forKey: "token")
         }
@@ -59,7 +59,7 @@ final class AppState: ObservableObject {
 
     private var token_handle: Int64 = -1
     private var library_token_handle: Int64 = -1
-    private var hotd0g_grant_active = false
+    private var bs_grant_on = false
     private var library_grant_active = false
 
     @Published var carrier_path: String?
@@ -67,9 +67,13 @@ final class AppState: ObservableObject {
 
     @Published var show_respring = false
     @Published var poster_files: [URL] = []
+    @Published var library_tweak_status = ""
+
+    private static let nano_registry_path = "/private/var/mobile/Library/Preferences/com.apple.NanoRegistry.plist"
+    private static let screen_time_path = "/private/var/mobile/Library/Preferences/ScreenTimeAgent.plist"
 
     var valid: Bool {
-        if hotd0g_grant_active { return true }
+        if bs_grant_on { return true }
         if token_handle >= 0 { return true }
         if token.isEmpty || token == "Failed to get token." || token == "Granted via hotd0g" { return false }
         token_handle = sandbox_extension_consume(token)
@@ -82,6 +86,15 @@ final class AppState: ObservableObject {
         if library_token.isEmpty || library_token == "Failed to get token." || library_token == "Granted via hotd0g" { return false }
         library_token_handle = sandbox_extension_consume(library_token)
         return library_token_handle >= 0
+    }
+
+    var library_tweaks_supported: Bool {
+        let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        return major < 16 || major >= 19
+    }
+
+    var token_access_valid: Bool {
+        valid && (!library_tweaks_supported || library_valid)
     }
 
     private init() {
@@ -105,8 +118,7 @@ final class AppState: ObservableObject {
 
     func set_carrier(url: URL) {
         var is_directory = ObjCBool(false)
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &is_directory),
-              is_directory.boolValue else {
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &is_directory), is_directory.boolValue else {
             print("(bs) selected carrier is not a directory: \(url.path)")
             return
         }
@@ -135,8 +147,10 @@ final class AppState: ObservableObject {
     }
 
     func issue_token() {
-        if valid && library_valid {
-            print("(bs) using saved valid Containers and Library tokens")
+        let needs_containers = !valid
+        let needs_library = library_tweaks_supported && !library_valid
+        if !needs_containers && !needs_library {
+            print("(bs) using saved valid tokens")
             return
         }
 
@@ -149,57 +163,120 @@ final class AppState: ObservableObject {
 
         let container_root = "/private/var/mobile/Containers"
         let library_root = "/private/var/mobile/Library"
-        let needs_containers = !valid
-        let needs_library = !library_valid
-
-        let roots = [
-            "/private/var/mobile/Containers",
-            "/private/var/mobile/Library"
-        ]
-
-        for root in roots where (root == container_root && needs_containers) || (root == library_root && needs_library) {
-            let granted = root.withCString { bs_grant($0) }
-            guard granted else {
-                print("(bs) failed to grant root: \(root)")
-                token = "Failed to get token."
-                return
-            }
-        }
-
-        if needs_containers { hotd0g_grant_active = true }
-        if needs_library { library_grant_active = true }
 
         if needs_containers {
-            print("(bs) issuing token for: \(container_root)")
-            if let result = "com.apple.app-sandbox.read-write".withCString({
-                sandbox_extension_issue_file($0, container_root, 0)
-            }) {
-                defer { free(result) }
-                token = String(cString: result)
-                print("(bs) Containers token issued successfully")
+            if container_root.withCString({ bs_grant($0) }) {
+                bs_grant_on = true
+                print("(bs) issuing token for: \(container_root)")
+                if let result = "com.apple.app-sandbox.read-write".withCString({
+                    sandbox_extension_issue_file($0, container_root, 0)
+                }) {
+                    defer { free(result) }
+                    token = String(cString: result)
+                    print("(bs) Containers token issued successfully")
+                } else {
+                    token = "Granted via hotd0g"
+                }
             } else {
-                print("(bs) direct Containers token unavailable; retaining hotd0g grant")
-                token = "Granted via hotd0g"
+                print("(bs) Containers grant failed")
+                token = "Failed to get token."
             }
         }
 
         if needs_library {
-            print("(bs) issuing token for: \(library_root)")
-            if let result = "com.apple.app-sandbox.read-write".withCString({
-                sandbox_extension_issue_file($0, library_root, 0)
-            }) {
-                defer { free(result) }
-                library_token = String(cString: result)
-                print("(bs) Library token issued successfully")
+            if library_root.withCString({ bs_grant($0) }) {
+                library_grant_active = true
+                print("(bs) issuing token for: \(library_root)")
+                if let result = "com.apple.app-sandbox.read-write".withCString({
+                    sandbox_extension_issue_file($0, library_root, 0)
+                }) {
+                    defer { free(result) }
+                    library_token = String(cString: result)
+                    print("(bs) Library token issued successfully")
+                } else {
+                    library_token = "Granted via hotd0g"
+                }
             } else {
-                print("(bs) direct Library token unavailable; retaining hotd0g grant")
-                library_token = "Granted via hotd0g"
+                print("(bs) Library grant failed; Containers access remains available")
+                library_token = "Failed to get token."
             }
         }
     }
 
     func respring() {
         show_respring = true
+    }
+
+    @discardableResult
+    func apply_watchos_compatibility() -> String? {
+        guard library_tweaks_supported else {
+            let error = "Library tweaks are unavailable on iOS 16–18."
+            library_tweak_status = error
+            return error
+        }
+        let url = URL(fileURLWithPath: Self.nano_registry_path)
+        guard let data = FileManager.default.contents(atPath: url.path) else {
+            let error = "Could not read NanoRegistry.plist."
+            library_tweak_status = error
+            return error
+        }
+
+        var format = PropertyListSerialization.PropertyListFormat.binary
+        guard var plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: &format) as? [String: Any] else {
+            let error = "NanoRegistry.plist is not a valid property list."
+            library_tweak_status = error
+            return error
+        }
+
+        plist["IOS_PAIRING_EOL_MIN_PAIRING_COMPATIBILITY_VERSION_CHIPIDS"] = ""
+        plist["maxPairingCompatibilityVersion"] = 37
+        plist["lastRestoreIdentifier"] = "CD97EEB8-BCD2-486B-BC13-C384E6B916C4"
+        plist["minPairingCompatibilityVersionWithChipID"] = 1
+        plist["lastRestoreIdentifier_state"] = 0
+        plist["AdvertisingIdentifierSeed"] = "85E70251-1960-4DA0-A321-B68AC118FAB5"
+        plist["minPairingCompatibilityVersion"] = 1
+
+        guard let updated = try? PropertyListSerialization.data(fromPropertyList: plist, format: format, options: 0) else {
+            let error = "Could not serialize NanoRegistry.plist."
+            library_tweak_status = error
+            return error
+        }
+
+        do {
+            try updated.write(to: url, options: .atomic)
+            library_tweak_status = "WatchOS compatibility applied."
+            print("(bs) WatchOS compatibility applied")
+            
+            return nil
+        } catch {
+            let message = "Failed to write NanoRegistry.plist: \(error.localizedDescription)"
+            library_tweak_status = message
+            
+            return message
+        }
+    }
+
+    @discardableResult
+    func clear_screen_time_agent() -> String? {
+        guard library_tweaks_supported else {
+            let error = "Library tweaks are unavailable on iOS 16–18."
+            library_tweak_status = error
+            return error
+        }
+        
+        let url = URL(fileURLWithPath: Self.screen_time_path)
+        do {
+            try Data().write(to: url, options: .atomic)
+            library_tweak_status = "ScreenTimeAgent.plist cleared."
+            print("(bs) ScreenTimeAgent.plist cleared")
+            
+            return nil
+        } catch {
+            let message = "Failed to clear ScreenTimeAgent.plist: \(error.localizedDescription)"
+            library_tweak_status = message
+            
+            return message
+        }
     }
 
     func append_poster_file(_ url: URL) {
