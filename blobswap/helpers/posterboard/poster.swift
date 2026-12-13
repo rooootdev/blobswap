@@ -38,6 +38,15 @@ enum pb {
         "/private/var/mobile/Containers/Data/PluginKitPlugin",
     ]
 
+    static func poster_extensions_root(container: URL) -> URL {
+        container
+            .appendingPathComponent("Library")
+            .appendingPathComponent("Application Support")
+            .appendingPathComponent("PRBPosterExtensionDataStore")
+            .appendingPathComponent(ext_version)
+            .appendingPathComponent("Extensions")
+    }
+
     static func find_pb_container() throws -> URL {
         print("(pb) starting container lookup")
 
@@ -54,33 +63,16 @@ enum pb {
                     continue
                 }
 
-                let extensions = child_url
-                    .appendingPathComponent("Library")
-                    .appendingPathComponent("Application Support")
-                    .appendingPathComponent("PRBPosterExtensionDataStore")
-                    .appendingPathComponent(ext_version)
-                    .appendingPathComponent("Extensions")
-
+                let extensions = poster_extensions_root(container: child_url)
                 var is_directory = ObjCBool(false)
-                if fm.fileExists(atPath: extensions.path, isDirectory: &is_directory),
-                   is_directory.boolValue {
+                if fm.fileExists(atPath: extensions.path, isDirectory: &is_directory), is_directory.boolValue {
                     print("(pb) found pb container: \(child_url.lastPathComponent)")
-                    
                     return child_url
                 }
             }
         }
 
         throw pb_error.container_404
-    }
-
-    static func poster_extensions_root(container: URL) -> URL {
-        container
-            .appendingPathComponent("Library")
-            .appendingPathComponent("Application Support")
-            .appendingPathComponent("PRBPosterExtensionDataStore")
-            .appendingPathComponent(ext_version)
-            .appendingPathComponent("Extensions")
     }
 
     static func descriptors_url(container: URL, ext: String) -> URL {
